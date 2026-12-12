@@ -46,6 +46,7 @@ describe("getAssigneeName", () => {
 
   it("capitalises each part of a name, including accented, hyphenated and apostrophe names", () => {
     expect(getAssigneeName({ originalAssignedTo: "josé.garcía@x.com" })).toBe("José García");
+    expect(getAssigneeName({ originalAssignedTo: "émile.zola@x.com" })).toBe("Émile Zola");
     expect(getAssigneeName({ originalAssignedTo: "mary-jane.o'neil@x.com" })).toBe("Mary-Jane O'Neil");
     expect(getAssigneeName({ originalAssignedTo: "POSadmins@x.com" })).toBe("POSadmins");
   });

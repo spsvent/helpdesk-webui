@@ -82,7 +82,8 @@ export function filterTickets(
     }
 
     // Unassigned quick filter (viewer-independent triage). A ticket counts as
-    // assigned if it has either a Person-field assignee or a legacy original email.
+    // assigned when it has an assignee address: the text column, else the
+    // Person field. A blank value counts as none.
     if (filters.unassignedOnly && getAssigneeEmail(ticket)) {
       return false;
     }

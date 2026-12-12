@@ -309,6 +309,37 @@ describe("getQueueEmails", () => {
     const pos = [{ problemType: "Tech", problemTypeSub: "POS" }];
     expect(getQueueEmails(viaCondition, ["Tech"], pos)).toEqual([]);
     expect(getQueueEmails(viaCondition, ["Tech"], []).sort()).toEqual(["itav@x.com", "shared@x.com"]);
+
+    // The same through a Category row, and through a conditional row for the whole department.
+    const viaCategory = [
+      { department: "Tech", subCategory: "POS", assignTo: "shared@x.com" },
+      { department: "Tech", subCategory: "IT", category: "Request", assignTo: "shared@x.com" },
+    ];
+    expect(getQueueEmails(viaCategory, ["Tech"], pos)).toEqual([]);
+
+    const wholeDepartment = [
+      { department: "Tech", subCategory: "POS", assignTo: "shared@x.com" },
+      { department: "Tech", priority: "Urgent", assignTo: "shared@x.com" },
+    ];
+    expect(getQueueEmails(wholeDepartment, ["Tech"], pos)).toEqual([]);
+  });
+
+  it("does not take a sub-type group's own address away because of a conditional rule for that sub-type", () => {
+    const pos = [{ problemType: "Tech", problemTypeSub: "POS" }];
+    const ownCondition = [
+      { department: "Tech", subCategory: "POS", assignTo: "pos@x.com" },
+      { department: "Tech", subCategory: "POS", priority: "Urgent", assignTo: "pos@x.com" },
+    ];
+    expect(getQueueEmails(ownCondition, ["Tech"], pos)).toEqual(["pos@x.com"]);
+  });
+
+  it("narrows only the department the sub-type group belongs to, not the member's other departments", () => {
+    const pos = [{ problemType: "Tech", problemTypeSub: "POS" }];
+    const sharedElsewhere = [
+      { department: "Facilities", assignTo: "shared@x.com" },
+      { department: "Operations", assignTo: "shared@x.com" },
+    ];
+    expect(getQueueEmails(sharedElsewhere, ["Tech", "Facilities"], pos)).toEqual(["shared@x.com"]);
   });
 
   it("lets two departments share an address: each one's plain rule makes it their queue (accepted)", () => {
