@@ -127,10 +127,11 @@ export function getAssigneeName(
 
 function nameFromAddress(address: string): string {
   return address
+    .replace(/>.*$/, "")
     .trim()
     .split("@")[0]
     .replace(/[._]/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    .replace(/(^|[ '-])([^ '-])/g, (_match, lead: string, first: string) => lead + first.toUpperCase());
 }
 
 // Transform SharePoint response to Ticket

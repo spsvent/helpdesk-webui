@@ -17,7 +17,7 @@ import {
   OrgUser,
 } from "@/lib/graphClient";
 import { useRBAC } from "@/contexts/RBACContext";
-import { canMergeTicket } from "@/lib/rbacService";
+import { canDeleteAttachments, canMergeTicket } from "@/lib/rbacService";
 import {
   getProblemTypes,
   getProblemTypeSubs,
@@ -115,6 +115,7 @@ export default function DetailsPanel({
   const { canRequestApproval, canApprove, permissions } = useRBAC();
   const isAdmin = permissions?.role === "admin";
   const canMerge = canEdit && canMergeTicket(permissions, ticket);
+  const canRemoveAttachments = canEdit && canDeleteAttachments(permissions, ticket);
 
   // Basic fields (support staff can edit)
   const [status, setStatus] = useState(ticket.status);
@@ -878,11 +879,11 @@ export default function DetailsPanel({
 
         <AttachmentList
           attachments={attachments}
-          onDelete={canEdit ? onDeleteAttachment : undefined}
+          onDelete={canRemoveAttachments ? onDeleteAttachment : undefined}
           onDownload={onDownloadAttachment}
           onPreview={onPreviewImage}
           getPreviewUrl={getAttachmentPreviewUrl}
-          canDelete={canEdit}
+          canDelete={canRemoveAttachments}
           loading={attachmentsLoading}
           highlightName={highlightAttachmentName}
         />

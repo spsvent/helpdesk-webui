@@ -21,7 +21,7 @@ describe("getAssigneeEmail", () => {
   });
 
   it("falls back to the Person field when the text column is missing or blank", () => {
-    const person = { displayName: "Alice", email: "Alice@x.com" };
+    const person = { displayName: "Alice", email: " Alice@x.com " };
     expect(getAssigneeEmail({ assignedTo: person })).toBe("alice@x.com");
     expect(getAssigneeEmail({ originalAssignedTo: "  ", assignedTo: person })).toBe("alice@x.com");
   });
@@ -39,8 +39,15 @@ describe("getAssigneeName", () => {
   });
 
   it("keeps the name carried by a legacy 'Name <address>' value", () => {
-    expect(getAssigneeName({ originalAssignedTo: "John Smith <john.smith@x.com>" })).toBe("John Smith");
+    expect(getAssigneeName({ originalAssignedTo: "Front Desk <fd@x.com>" })).toBe("Front Desk");
     expect(getAssigneeName({ originalAssignedTo: "<john.smith@x.com>" })).toBe("John Smith");
+    expect(getAssigneeName({ originalAssignedTo: "<>" })).toBe("");
+  });
+
+  it("capitalises each part of a name, including accented, hyphenated and apostrophe names", () => {
+    expect(getAssigneeName({ originalAssignedTo: "josé.garcía@x.com" })).toBe("José García");
+    expect(getAssigneeName({ originalAssignedTo: "mary-jane.o'neil@x.com" })).toBe("Mary-Jane O'Neil");
+    expect(getAssigneeName({ originalAssignedTo: "POSadmins@x.com" })).toBe("POSadmins");
   });
 
   it("goes by the text column, not a stale Person display name", () => {
@@ -55,6 +62,7 @@ describe("getAssigneeName", () => {
   it("uses the Person field when there is no text column", () => {
     expect(getAssigneeName({ assignedTo: { displayName: "Alice Adams", email: "alice@x.com" } })).toBe("Alice Adams");
     expect(getAssigneeName({ assignedTo: { displayName: "", email: "alice.adams@x.com" } })).toBe("Alice Adams");
+    expect(getAssigneeName({ assignedTo: { displayName: "   ", email: "alice.adams@x.com" } })).toBe("Alice Adams");
   });
 
   it("is empty for an unassigned ticket, including a whitespace-only value", () => {

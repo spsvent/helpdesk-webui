@@ -83,7 +83,7 @@ export function filterTickets(
 
     // Unassigned quick filter (viewer-independent triage). A ticket counts as
     // assigned if it has either a Person-field assignee or a legacy original email.
-    if (filters.unassignedOnly && (ticket.assignedTo?.email || ticket.originalAssignedTo)) {
+    if (filters.unassignedOnly && getAssigneeEmail(ticket)) {
       return false;
     }
 

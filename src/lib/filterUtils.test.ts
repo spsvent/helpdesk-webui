@@ -98,6 +98,22 @@ describe("filterTickets — assignee dropdown", () => {
       { ...NO_FILTERS, assignee: "facilities@x.com" }
     );
     expect(result.map((t) => t.id)).toEqual(["a", "b"]);
+
+    const sloppyValue = filterTickets(
+      [text, person, other, unassigned],
+      { ...NO_FILTERS, assignee: " Facilities@X.com " }
+    );
+    expect(sloppyValue.map((t) => t.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("filterTickets — unassignedOnly reads the assignee like everything else", () => {
+  it("counts a whitespace-only assignee as unassigned", () => {
+    const blank = makeTicket({ id: "a", originalAssignedTo: "   " });
+    const assigned = makeTicket({ id: "b", originalAssignedTo: "itav@x.com" });
+    const person = makeTicket({ id: "c", assignedTo: { displayName: "P", email: "p@x.com" } });
+    const result = filterTickets([blank, assigned, person], { ...NO_FILTERS, unassignedOnly: true });
+    expect(result.map((t) => t.id)).toEqual(["a"]);
   });
 });
 

@@ -8,6 +8,7 @@ import {
 } from "@/types/rbac";
 import { AUTO_ASSIGNMENT_RULES } from "./autoAssignConfig";
 import {
+  canDeleteAttachments,
   canEditTicket,
   canMergeTicket,
   canViewTicket,
@@ -180,32 +181,36 @@ describe("canEditTicket — follows the assignee", () => {
   });
 });
 
-describe("canMergeTicket", () => {
+// Merging and removing attachments take more than being handed the work.
+describe.each([
+  ["canMergeTicket", canMergeTicket],
+  ["canDeleteAttachments", canDeleteAttachments],
+])("%s", (_name, allowed) => {
   const assignedToRegular = makeTicket({ problemType: "Retail", originalAssignedTo: "staff@x.com" });
 
-  it("lets staff merge any ticket they can edit, including one assigned to their queue", () => {
-    expect(canMergeTicket(admin, makeTicket({ problemType: "HR" }))).toBe(true);
-    expect(canMergeTicket(facilities, makeTicket({ problemType: "Facilities" }))).toBe(true);
+  it("is allowed for staff on any ticket they can edit, including one assigned to their queue", () => {
+    expect(allowed(admin, makeTicket({ problemType: "HR" }))).toBe(true);
+    expect(allowed(facilities, makeTicket({ problemType: "Facilities" }))).toBe(true);
     expect(
-      canMergeTicket(facilities, makeTicket({ problemType: "Retail", originalAssignedTo: "facilities@x.com" }))
+      allowed(facilities, makeTicket({ problemType: "Retail", originalAssignedTo: "facilities@x.com" }))
     ).toBe(true);
   });
 
-  it("does not let staff merge a ticket that is read-only for them", () => {
-    expect(canMergeTicket(facilities, makeTicket({ problemType: "HR" }))).toBe(false);
+  it("is not allowed for staff on a ticket that is read-only for them", () => {
+    expect(allowed(facilities, makeTicket({ problemType: "HR" }))).toBe(false);
   });
 
-  it("keeps merge for a regular user on their own ticket", () => {
-    expect(canMergeTicket(regular, makeTicket({ originalRequester: "staff@x.com" }))).toBe(true);
+  it("stays with a regular user on their own ticket", () => {
+    expect(allowed(regular, makeTicket({ originalRequester: "staff@x.com" }))).toBe(true);
   });
 
-  it("does not give merge to a regular user who is only the assignee", () => {
+  it("is not given to a regular user who is only the assignee", () => {
     expect(canEditTicket(regular, assignedToRegular)).toBe(true);
-    expect(canMergeTicket(regular, assignedToRegular)).toBe(false);
+    expect(allowed(regular, assignedToRegular)).toBe(false);
   });
 
-  it("gives a regular user nothing on a ticket that is neither theirs nor assigned to them", () => {
-    expect(canMergeTicket(regular, makeTicket())).toBe(false);
+  it("is not given to a regular user on a ticket that is neither theirs nor assigned to them", () => {
+    expect(allowed(regular, makeTicket())).toBe(false);
   });
 });
 
@@ -278,6 +283,41 @@ describe("getQueueEmails", () => {
       { department: "Operations", assignTo: "operations@x.com" },
     ];
     expect(getQueueEmails(conditional, ["Operations"], [])).toEqual(["operations@x.com"]);
+  });
+
+  it("treats an Other or no-department rule's address as triage even when that rule has a condition", () => {
+    // Withholding wins over "conditional rules are ignored": when in doubt, no queue.
+    const urgentCatchAll = [
+      { department: "Safety", assignTo: "safety@x.com" },
+      { priority: "Urgent", assignTo: "Safety@x.com" },
+    ];
+    expect(getQueueEmails(urgentCatchAll, ["Safety"], [])).toEqual([]);
+
+    const otherRequests = [
+      { department: "HR", assignTo: "hr@x.com" },
+      { department: "Other", category: "Request", assignTo: "hr@x.com" },
+    ];
+    expect(getQueueEmails(otherRequests, ["HR"], [])).toEqual([]);
+  });
+
+  it("keeps a sub-type group off an address a conditional rule sends the rest of its department to", () => {
+    const viaCondition = [
+      { department: "Tech", assignTo: "itav@x.com" },
+      { department: "Tech", subCategory: "POS", assignTo: "shared@x.com" },
+      { department: "Tech", subCategory: "IT", priority: "Urgent", assignTo: "shared@x.com" },
+    ];
+    const pos = [{ problemType: "Tech", problemTypeSub: "POS" }];
+    expect(getQueueEmails(viaCondition, ["Tech"], pos)).toEqual([]);
+    expect(getQueueEmails(viaCondition, ["Tech"], []).sort()).toEqual(["itav@x.com", "shared@x.com"]);
+  });
+
+  it("lets two departments share an address: each one's plain rule makes it their queue (accepted)", () => {
+    const sharedAddress = [
+      { department: "Facilities", assignTo: "shared@x.com" },
+      { department: "Operations", assignTo: "shared@x.com" },
+    ];
+    expect(getQueueEmails(sharedAddress, ["Facilities"], [])).toEqual(["shared@x.com"]);
+    expect(getQueueEmails(sharedAddress, ["Operations"], [])).toEqual(["shared@x.com"]);
   });
 
   it("treats the address of a department's plain rule as its queue, even a person's (accepted)", () => {
@@ -449,15 +489,35 @@ describe("getUserPermissions — queue addresses at sign-in", () => {
     expect(perms.queueEmails).toEqual(["hr@skyparksantasvillage.com"]);
   });
 
-  it("uses the hardcoded rule when the list only routes part of the department", async () => {
+  // A list row with any condition leaves some of the department's tickets to
+  // the hardcoded rule, so that rule's address still counts. Rows limited to a
+  // Category or Priority add nothing themselves; narrower plain rows do.
+  it.each([
+    ["Priority", { Priority: "Urgent" }, ["hr@skyparksantasvillage.com"]],
+    ["Category", { Category: "Request" }, ["hr@skyparksantasvillage.com"]],
+    ["SubCategory", { SubCategory: "Payroll" }, ["hr@skyparksantasvillage.com", "partial@x.com"]],
+    ["SpecificType", { SpecificType: "W-2" }, ["hr@skyparksantasvillage.com", "partial@x.com"]],
+  ])(
+    "uses the hardcoded rule when the list's only row for the department has a %s",
+    async (_condition, condition, expected) => {
+      const service = await freshService();
+      const { client } = fakeGraph(["g-hr"], [
+        ...listRules,
+        { Title: "HR partial", Department: "HR", ...condition, AssignToEmail: "partial@x.com" },
+      ]);
+      const perms = await service.getUserPermissions(client, "hr.person@x.com", "HR");
+
+      expect(perms.queueEmails.slice().sort()).toEqual(expected);
+    }
+  );
+
+  it("adds no hardcoded address when a plain row with no department routes everything", async () => {
     const service = await freshService();
-    const { client } = fakeGraph(["g-hr"], [
-      ...listRules,
-      { Title: "HR urgent", Department: "HR", Priority: "Urgent", AssignToEmail: "gm@x.com" },
-    ]);
+    const { client } = fakeGraph(["g-hr"], [{ Title: "Everything", AssignToEmail: "frontdesk@x.com" }]);
     const perms = await service.getUserPermissions(client, "hr.person@x.com", "HR");
 
-    expect(perms.queueEmails).toEqual(["hr@skyparksantasvillage.com"]);
+    expect(perms.role).toBe("support");
+    expect(perms.queueEmails).toEqual([]);
   });
 
   it("does not add the hardcoded address for a department the list routes itself", async () => {

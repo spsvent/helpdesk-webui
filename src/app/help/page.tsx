@@ -932,7 +932,8 @@ const helpSections: HelpSection[] = [
         <p>
           If you have edit permissions for the ticket, you can delete attachments by hovering
           over the file and clicking the trash icon. You&apos;ll be asked to confirm before the
-          file is deleted.
+          file is deleted. The exception is a regular user who is only the ticket&apos;s
+          assignee: they can add attachments but not delete them.
         </p>
 
         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mt-4">
@@ -1466,7 +1467,7 @@ const helpSections: HelpSection[] = [
                 Can view own tickets and tickets from team members. Can add comments to own tickets.
                 A ticket assigned to you by name is yours to work: you can see it, comment on it, add
                 attachments, and change its status and priority. (A Request that is still waiting for
-                approval appears in your list once it has been approved.)
+                approval appears in your list once a decision has been made.)
               </p>
             </div>
           </div>
@@ -1530,6 +1531,9 @@ const helpSections: HelpSection[] = [
             Assigning also grants edit rights: to the person you pick, or to a department&apos;s support
             staff when you pick that department&apos;s queue address (for example Facilities@). You
             don&apos;t need to change the Department for another team to resolve the ticket.
+            The person you assign can read the whole ticket: the description, every comment and
+            note, and the attachments. If a ticket holds something only HR or a manager should
+            read, do not assign it outside that group.
           </li>
           <li>
             <strong>Category:</strong> Request or Problem
@@ -1594,9 +1598,9 @@ const helpSections: HelpSection[] = [
           </p>
           <ul className="list-disc list-inside text-sm text-yellow-800 space-y-1 mt-2">
             <li>
-              Changing a rule&apos;s address moves that right to the new address. Tickets still
-              assigned to the old one go back to Read only for that team unless they are filed
-              under its department.
+              Changing a rule&apos;s address moves that right to the new address the next time
+              each person loads the app. Tickets still assigned to the old one go back to Read
+              only for that team unless they are filed under its department.
             </li>
             <li>
               Pointing a department&apos;s rule at one person&apos;s address lets that whole
@@ -1607,8 +1611,13 @@ const helpSections: HelpSection[] = [
               rules with no department never give edit rights.
             </li>
             <li>
-              A sub-type group (such as POS Admins) does not get an address that another part of
-              its department is also routed to.
+              An address used by an &quot;Other&quot; or &quot;Any Department&quot; rule is never a
+              queue, even for a department whose own rule points at it. Give each department
+              its own address.
+            </li>
+            <li>
+              A sub-type group (such as POS Admins) does not get an address that any rule also
+              routes another part of its department to.
             </li>
           </ul>
         </div>
