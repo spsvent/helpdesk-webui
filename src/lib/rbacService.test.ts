@@ -1,12 +1,15 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import type { Client } from "@microsoft/microsoft-graph-client";
 import type { Ticket } from "@/types/ticket";
 import {
   createAdminPermissions,
   createSupportPermissions,
   createUserPermissions,
 } from "@/types/rbac";
+import { AUTO_ASSIGNMENT_RULES } from "./autoAssignConfig";
 import {
   canEditTicket,
+  canMergeTicket,
   canViewTicket,
   canAddComment,
   canRequestApproval,
@@ -42,12 +45,17 @@ const facilities = createSupportPermissions(
   [],
   ["facilities@x.com"]
 );
-const itStaff = createSupportPermissions("it@x.com", "IT", ["g-tech"], ["Tech"], []);
+const itStaff = createSupportPermissions("it@x.com", "IT", ["g-tech"], ["Tech"], [], []);
 // A sub-type group maps to its department AND narrows it, exactly as
 // getUserPermissions builds it for a POS-admins-only member.
-const posOnly = createSupportPermissions("pos@x.com", "POS", ["g-pos"], ["Tech"], [
-  { problemType: "Tech", problemTypeSub: "POS" },
-]);
+const posOnly = createSupportPermissions(
+  "pos@x.com",
+  "POS",
+  ["g-pos"],
+  ["Tech"],
+  [{ problemType: "Tech", problemTypeSub: "POS" }],
+  []
+);
 const regular = createUserPermissions("staff@x.com", "Staff", []);
 
 describe("canEditTicket — department rules", () => {
@@ -164,6 +172,41 @@ describe("canEditTicket — follows the assignee", () => {
   it("lets the assigned team request approval on the ticket", () => {
     expect(canRequestApproval(facilities, { ...handedToFacilities, category: "Request" })).toBe(true);
   });
+
+  it("matches the queue address whatever its letter case, on either side", () => {
+    const mixedCase = createSupportPermissions("j@x.com", "J", [], ["Facilities"], [], ["Facilities@X.com"]);
+    expect(mixedCase.queueEmails).toEqual(["facilities@x.com"]);
+    expect(isAssignedTo(mixedCase, makeTicket({ originalAssignedTo: " FACILITIES@x.com " }))).toBe(true);
+  });
+});
+
+describe("canMergeTicket", () => {
+  const assignedToRegular = makeTicket({ problemType: "Retail", originalAssignedTo: "staff@x.com" });
+
+  it("lets staff merge any ticket they can edit, including one assigned to their queue", () => {
+    expect(canMergeTicket(admin, makeTicket({ problemType: "HR" }))).toBe(true);
+    expect(canMergeTicket(facilities, makeTicket({ problemType: "Facilities" }))).toBe(true);
+    expect(
+      canMergeTicket(facilities, makeTicket({ problemType: "Retail", originalAssignedTo: "facilities@x.com" }))
+    ).toBe(true);
+  });
+
+  it("does not let staff merge a ticket that is read-only for them", () => {
+    expect(canMergeTicket(facilities, makeTicket({ problemType: "HR" }))).toBe(false);
+  });
+
+  it("keeps merge for a regular user on their own ticket", () => {
+    expect(canMergeTicket(regular, makeTicket({ originalRequester: "staff@x.com" }))).toBe(true);
+  });
+
+  it("does not give merge to a regular user who is only the assignee", () => {
+    expect(canEditTicket(regular, assignedToRegular)).toBe(true);
+    expect(canMergeTicket(regular, assignedToRegular)).toBe(false);
+  });
+
+  it("gives a regular user nothing on a ticket that is neither theirs nor assigned to them", () => {
+    expect(canMergeTicket(regular, makeTicket())).toBe(false);
+  });
 });
 
 describe("getQueueEmails", () => {
@@ -200,5 +243,285 @@ describe("getQueueEmails", () => {
 
   it("is empty for someone with no departments", () => {
     expect(getQueueEmails(rules, [], [])).toEqual([]);
+  });
+
+  it("keeps a sub-type group off an address that also serves the rest of its department", () => {
+    // Same shape as the fallback rules: POS and IT both land on itav@.
+    const shared = [
+      { department: "Tech", subCategory: "POS", assignTo: "itav@x.com" },
+      { department: "Tech", subCategory: "IT", assignTo: "itav@x.com" },
+    ];
+    const pos = [{ problemType: "Tech", problemTypeSub: "POS" }];
+    expect(getQueueEmails(shared, ["Tech"], pos)).toEqual([]);
+    expect(getQueueEmails(shared, [], pos)).toEqual([]);
+    expect(getQueueEmails(shared, ["Tech"], [])).toEqual(["itav@x.com"]);
+  });
+
+  it("keeps a triage address with the admins even when a department's own rule points at it", () => {
+    const triage = [
+      { department: "Finance", assignTo: "GeneralManagers@x.com" },
+      { department: "Other", assignTo: "generalmanagers@x.com" },
+      { department: "HR", assignTo: "everything@x.com" },
+      { assignTo: "Everything@x.com" },
+    ];
+    expect(getQueueEmails(triage, ["Finance", "HR"], [])).toEqual([]);
+  });
+
+  it("gives a group mapped to the Other department no queue", () => {
+    expect(getQueueEmails(rules, ["Other"], [])).toEqual([]);
+  });
+
+  it("ignores rules limited to a Category or Priority: those are hand-offs, not the team's queue", () => {
+    const conditional = [
+      { department: "Operations", priority: "Urgent", assignTo: "safety@x.com" },
+      { department: "Operations", category: "Request", assignTo: "gm@x.com" },
+      { department: "Operations", assignTo: "operations@x.com" },
+    ];
+    expect(getQueueEmails(conditional, ["Operations"], [])).toEqual(["operations@x.com"]);
+  });
+
+  it("treats the address of a department's plain rule as its queue, even a person's (accepted)", () => {
+    // Documented trade-off: a plain rule is where that team's work lands, so
+    // the team can edit whatever is assigned there.
+    const personal = [{ department: "Marketing", assignTo: "jane.doe@x.com" }];
+    expect(getQueueEmails(personal, ["Marketing"], [])).toEqual(["jane.doe@x.com"]);
+  });
+
+  it("does not throw on an address that is not text", () => {
+    const odd = [
+      { department: "Facilities", assignTo: 42 as unknown as string },
+      { department: "Facilities", assignTo: null as unknown as string },
+      { department: "Facilities", assignTo: undefined as unknown as string },
+      { department: "Facilities", assignTo: "facilities@x.com" },
+    ];
+    expect(getQueueEmails(odd, ["Facilities"], [])).toContain("facilities@x.com");
+  });
+});
+
+describe("getQueueEmails — the fallback rules that ship in the repo", () => {
+  const pos = [{ problemType: "Tech", problemTypeSub: "POS" }];
+
+  it("gives a POS-only member the POS queue and never the IT queue, in both RBAC shapes", () => {
+    // List-backed RBAC maps the POS group to Tech AND narrows it; the hardcoded
+    // RBAC fallback gives the narrowing only.
+    expect(getQueueEmails(AUTO_ASSIGNMENT_RULES, ["Tech"], pos)).toEqual(["posadmins@skyparksantasvillage.com"]);
+    expect(getQueueEmails(AUTO_ASSIGNMENT_RULES, [], pos)).toEqual(["posadmins@skyparksantasvillage.com"]);
+  });
+
+  it("gives full Tech staff both Tech queues", () => {
+    expect(getQueueEmails(AUTO_ASSIGNMENT_RULES, ["Tech"], []).sort()).toEqual([
+      "itav@skyparksantasvillage.com",
+      "posadmins@skyparksantasvillage.com",
+    ]);
+  });
+
+  it("gives every other department exactly its own queue", () => {
+    expect(getQueueEmails(AUTO_ASSIGNMENT_RULES, ["Facilities"], [])).toEqual(["facilities@skyparksantasvillage.com"]);
+    expect(getQueueEmails(AUTO_ASSIGNMENT_RULES, ["Operations"], [])).toEqual(["operations@skyparksantasvillage.com"]);
+    expect(getQueueEmails(AUTO_ASSIGNMENT_RULES, ["HR"], [])).toEqual(["hr@skyparksantasvillage.com"]);
+  });
+});
+
+// getUserPermissions is where the queue addresses are worked out at sign-in.
+// These run the real function against a fake Graph client, so removing the
+// wiring (or the fallback) fails a test instead of quietly switching the fix off.
+describe("getUserPermissions — queue addresses at sign-in", () => {
+  const RBAC_LIST = "rbac-list";
+  const RULES_LIST = "rules-list";
+
+  type Row = Record<string, unknown>;
+
+  const rbacRows: Row[] = [
+    { Title: "GMs", GroupId: "g-admin", GroupType: "admin" },
+    { Title: "Facilities", GroupId: "g-fac", GroupType: "department", Department: "Facilities" },
+    { Title: "HR", GroupId: "g-hr", GroupType: "department", Department: "HR" },
+    { Title: "Guest Services", GroupId: "g-cs", GroupType: "department", Department: "Customer Service" },
+    { Title: "POS Admins", GroupId: "g-pos", GroupType: "department", Department: "Tech", ProblemTypeSub: "POS" },
+    { Title: "Everyone", GroupId: "g-vis", GroupType: "visibility" },
+  ];
+  const listRules: Row[] = [
+    { Title: "Facilities", Department: "Facilities", AssignToEmail: "Facilities@x.com" },
+    { Title: "Guest Services", Department: "Customer Service", AssignToEmail: "Admissions@x.com" },
+    { Title: "IT", Department: "Tech", AssignToEmail: "itav@x.com" },
+    { Title: "Other", Department: "Other", AssignToEmail: "GeneralManagers@x.com" },
+  ];
+
+  /** A Graph client serving the signed-in user's groups and the two lists. */
+  function fakeGraph(groups: string[], rules: Row[] | Error) {
+    const reads: string[] = [];
+    const asItems = (rows: Row[]) => ({ value: rows.map((fields, i) => ({ id: String(i + 1), fields })) });
+    const client = {
+      api(path: string) {
+        const request = {
+          select: () => request,
+          get: async () => {
+            reads.push(path);
+            if (path === "/me/memberOf") {
+              return { value: groups.map((id) => ({ id, "@odata.type": "#microsoft.graph.group" })) };
+            }
+            if (path.includes(`/lists/${RBAC_LIST}/`)) return asItems(rbacRows);
+            if (path.includes(`/lists/${RULES_LIST}/`)) {
+              if (rules instanceof Error) throw rules;
+              return asItems(rules);
+            }
+            throw new Error(`unexpected Graph call: ${path}`);
+          },
+        };
+        return request;
+      },
+    };
+    return {
+      client: client as unknown as Client,
+      readRules: () => reads.some((path) => path.includes(`/lists/${RULES_LIST}/`)),
+    };
+  }
+
+  /** A fresh copy of the service: its config caches and env lookups are per module. */
+  async function freshService() {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_SHAREPOINT_SITE_ID", "site");
+    vi.stubEnv("NEXT_PUBLIC_RBAC_GROUPS_LIST_ID", RBAC_LIST);
+    vi.stubEnv("NEXT_PUBLIC_AUTO_ASSIGN_LIST_ID", RULES_LIST);
+    vi.stubEnv("NEXT_PUBLIC_ADMIN_EMAILS", "");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    return import("./rbacService");
+  }
+
+  afterEach(() => {
+    vi.doUnmock("./autoAssignConfigService");
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("gives a department member the address the list routes their department to", async () => {
+    const service = await freshService();
+    const { client } = fakeGraph(["g-fac"], listRules);
+    const perms = await service.getUserPermissions(client, "jeremiah@x.com", "Jeremiah");
+
+    expect(perms.role).toBe("support");
+    expect(perms.queueEmails).toEqual(["facilities@x.com"]);
+    // Ticket #477 end to end: filed under Food & Beverage, assigned to Facilities.
+    const ticket477 = makeTicket({ problemType: "Food & Beverage", originalAssignedTo: "Facilities@x.com" });
+    expect(service.canEditTicket(perms, ticket477)).toBe(true);
+  });
+
+  it("uses the hardcoded rules when the list cannot be read", async () => {
+    const service = await freshService();
+    const { client } = fakeGraph(["g-fac"], new Error("throttled"));
+    const perms = await service.getUserPermissions(client, "jeremiah@x.com", "Jeremiah");
+
+    expect(perms.role).toBe("support");
+    expect(perms.queueEmails).toEqual(["facilities@skyparksantasvillage.com"]);
+  });
+
+  it("does not hand a POS-only member the IT queue when the list cannot be read", async () => {
+    const service = await freshService();
+    const { client } = fakeGraph(["g-pos"], new Error("throttled"));
+    const perms = await service.getUserPermissions(client, "pos@x.com", "POS");
+
+    expect(perms.queueEmails).toEqual(["posadmins@skyparksantasvillage.com"]);
+    const itTicket = makeTicket({
+      problemType: "Tech",
+      problemTypeSub: "IT",
+      originalAssignedTo: "itav@skyparksantasvillage.com",
+    });
+    expect(service.canEditTicket(perms, itTicket)).toBe(false);
+  });
+
+  it("does not hand a POS-only member the IT queue under list rules either", async () => {
+    const service = await freshService();
+    const { client } = fakeGraph(["g-pos"], [
+      ...listRules,
+      { Title: "POS", Department: "Tech", SubCategory: "POS", AssignToEmail: "itav@x.com" },
+      { Title: "POS software", Department: "Tech", SubCategory: "POS", SpecificType: "Software - POS", AssignToEmail: "POSadmins@x.com" },
+    ]);
+    const perms = await service.getUserPermissions(client, "pos@x.com", "POS");
+
+    expect(perms.queueEmails).toEqual(["posadmins@x.com"]);
+  });
+
+  it("uses the hardcoded rule for a department the list has no row for", async () => {
+    const service = await freshService();
+    const { client } = fakeGraph(["g-hr"], listRules);
+    const perms = await service.getUserPermissions(client, "hr.person@x.com", "HR");
+
+    expect(perms.queueEmails).toEqual(["hr@skyparksantasvillage.com"]);
+  });
+
+  it("uses the hardcoded rule when the list only routes part of the department", async () => {
+    const service = await freshService();
+    const { client } = fakeGraph(["g-hr"], [
+      ...listRules,
+      { Title: "HR urgent", Department: "HR", Priority: "Urgent", AssignToEmail: "gm@x.com" },
+    ]);
+    const perms = await service.getUserPermissions(client, "hr.person@x.com", "HR");
+
+    expect(perms.queueEmails).toEqual(["hr@skyparksantasvillage.com"]);
+  });
+
+  it("does not add the hardcoded address for a department the list routes itself", async () => {
+    // The list sends Customer Service to Admissions@; the hardcoded rule's
+    // guestservices@ address is not where those tickets go.
+    const service = await freshService();
+    const { client } = fakeGraph(["g-cs"], listRules);
+    const perms = await service.getUserPermissions(client, "cs@x.com", "CS");
+
+    expect(perms.queueEmails).toEqual(["admissions@x.com"]);
+  });
+
+  it("skips inactive list rows", async () => {
+    const service = await freshService();
+    const { client } = fakeGraph(["g-fac"], [
+      { Title: "Old", Department: "Facilities", AssignToEmail: "old-facilities@x.com", IsActive: false },
+      ...listRules,
+    ]);
+    const perms = await service.getUserPermissions(client, "jeremiah@x.com", "Jeremiah");
+
+    expect(perms.queueEmails).toEqual(["facilities@x.com"]);
+  });
+
+  it("gives admins and regular users no queue, and never reads the rules for them", async () => {
+    let service = await freshService();
+    const adminGraph = fakeGraph(["g-admin", "g-fac"], listRules);
+    const adminPerms = await service.getUserPermissions(adminGraph.client, "gm@x.com", "GM");
+    expect(adminPerms.role).toBe("admin");
+    expect(adminPerms.queueEmails).toEqual([]);
+    expect(adminGraph.readRules()).toBe(false);
+
+    service = await freshService();
+    const userGraph = fakeGraph(["g-vis"], listRules);
+    const userPerms = await service.getUserPermissions(userGraph.client, "staff@x.com", "Staff");
+    expect(userPerms.role).toBe("user");
+    expect(userPerms.queueEmails).toEqual([]);
+    expect(userGraph.readRules()).toBe(false);
+  });
+
+  it("keeps a support user in their role when a rule's address is not text", async () => {
+    const service = await freshService();
+    const { client } = fakeGraph(["g-fac"], [
+      { Title: "Broken", Department: "Facilities", AssignToEmail: { Email: "facilities@x.com" } },
+      ...listRules,
+    ]);
+    const perms = await service.getUserPermissions(client, "jeremiah@x.com", "Jeremiah");
+
+    expect(perms.role).toBe("support");
+    expect(perms.queueEmails).toContain("facilities@x.com");
+  });
+
+  it("keeps a support user in their role, with department rights only, if working out the queues fails", async () => {
+    vi.resetModules();
+    vi.doMock("./autoAssignConfigService", () => ({
+      fetchAutoAssignConfig: async () => {
+        throw new Error("boom");
+      },
+    }));
+    const service = await freshService();
+    const { client } = fakeGraph(["g-fac"], listRules);
+    const perms = await service.getUserPermissions(client, "jeremiah@x.com", "Jeremiah");
+
+    expect(perms.role).toBe("support");
+    expect(perms.editableDepartments).toEqual(["Facilities"]);
+    expect(perms.queueEmails).toEqual([]);
   });
 });

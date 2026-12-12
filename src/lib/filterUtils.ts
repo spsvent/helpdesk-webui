@@ -71,8 +71,7 @@ export function filterTickets(
 
     // Assignee filter (check both assignedTo and originalAssignedTo)
     if (filters.assignee) {
-      const assigneeEmail = ticket.originalAssignedTo?.toLowerCase() || ticket.assignedTo?.email?.toLowerCase() || "";
-      if (assigneeEmail !== filters.assignee.toLowerCase()) {
+      if (getAssigneeEmail(ticket) !== filters.assignee.trim().toLowerCase()) {
         return false;
       }
     }

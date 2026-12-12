@@ -198,32 +198,53 @@ function coversDepartment(
   return editableDepartments.includes(problemType);
 }
 
-/** The part of an auto-assign rule that says whose queue an address is. */
+/** The parts of an auto-assign rule that say whose queue an address is. */
 export interface QueueRule {
   department?: string;
   subCategory?: string;
+  category?: string;
+  priority?: string;
   assignTo: string;
 }
 
 /**
- * The department queue addresses a support user works (lowercased): wherever
- * the auto-assign rules send tickets of a department / sub-type their groups
+ * The department queue addresses a support user works (lowercased): where the
+ * auto-assign rules send the tickets of a department / sub-type their groups
  * cover. Department is the link because a queue address is often a shared
  * mailbox (facilities@, operations@), which has no group membership to check.
  *
- * Rules with no department (catch-alls) never count. Neither does the "Other"
- * triage queue: every support user may edit Other tickets, but no department
- * group covers "Other", so its queue is not theirs.
+ * Routing rules were not written as an access list, so only a team's own plain
+ * rules count:
+ *  - Triage addresses (the "Other" department, rules with no department) stay
+ *    with the admins who run them, even when a department's rule points there too.
+ *  - A rule limited to a Category or Priority is an exception or a hand-off
+ *    ("urgent goes to the manager"), not where the team's work lives.
+ *  - A sub-type group (POS Admins) never gets an address that also serves a
+ *    part of its department it is restricted away from (the fallback rules
+ *    send both Tech/POS and Tech/IT to itav@).
+ *
+ * Still possible, and accepted: a plain rule that routes one department's
+ * tickets to another department's address makes both teams editors of that queue.
  */
 export function getQueueEmails(
   rules: QueueRule[],
   editableDepartments: string[],
   subtypeRestrictions: SubtypeRestriction[]
 ): string[] {
-  const emails = new Set<string>();
+  const narrowed = new Set(subtypeRestrictions.map((r) => r.problemType));
+  const theirs = new Set<string>();
+  const notTheirs = new Set<string>();
+
   for (const rule of rules) {
-    const email = (rule.assignTo || "").trim().toLowerCase();
-    if (!rule.department || !email) continue;
+    const email = String(rule.assignTo ?? "").trim().toLowerCase();
+    if (!email) continue;
+
+    if (!rule.department || rule.department === "Other") {
+      notTheirs.add(email);
+      continue;
+    }
+    if (rule.category || rule.priority) continue;
+
     if (
       coversDepartment(
         editableDepartments,
@@ -232,38 +253,60 @@ export function getQueueEmails(
         rule.subCategory
       )
     ) {
-      emails.add(email);
+      theirs.add(email);
+    } else if (narrowed.has(rule.department)) {
+      notTheirs.add(email);
     }
   }
-  return Array.from(emails);
+
+  return Array.from(theirs).filter((email) => !notTheirs.has(email));
 }
 
 /**
- * Load the queue addresses for a support user from the SharePoint
- * AutoAssignRules list, or from the hardcoded fallback rules when the list is
- * unavailable (the same order assignees are resolved in everywhere else).
- * Never throws: without rules the user just keeps department-only edit rights.
+ * Load the queue addresses for a support user.
+ *
+ * The rules are the SharePoint AutoAssignRules list, plus the hardcoded
+ * fallback rules of every department the list cannot fully route (no rule for
+ * that department without further conditions). The code that assigns tickets
+ * falls back the same way, ticket by ticket, whenever no list rule matches
+ * (new/page.tsx, approvalSafetyNet, DetailsPanel), so those hardcoded rules
+ * still say where some of that department's tickets land. When the list cannot
+ * be read at all, that is every hardcoded rule.
+ *
+ * Never rejects: a failure here would drop the user out of their role at
+ * sign-in. On an unexpected error they keep department-only edit rights.
  */
 async function loadQueueEmails(
   client: Client,
   editableDepartments: string[],
   subtypeRestrictions: SubtypeRestriction[]
 ): Promise<string[]> {
-  let rules: QueueRule[] = [];
   try {
-    const autoAssign = await fetchAutoAssignConfig(client);
-    rules = autoAssign.rules.map((rule) => ({
-      department: rule.department,
-      subCategory: rule.subCategory,
-      assignTo: rule.assignToEmail,
-    }));
+    const listRules = (await fetchAutoAssignConfig(client)).rules;
+    const listRoutesAll = (department?: string) =>
+      listRules.some(
+        (rule) =>
+          (!rule.department || rule.department === department) &&
+          !rule.subCategory &&
+          !rule.specificType &&
+          !rule.category &&
+          !rule.priority
+      );
+    const rules: QueueRule[] = [
+      ...listRules.map((rule) => ({
+        department: rule.department,
+        subCategory: rule.subCategory,
+        category: rule.category,
+        priority: rule.priority,
+        assignTo: rule.assignToEmail,
+      })),
+      ...AUTO_ASSIGNMENT_RULES.filter((rule) => !listRoutesAll(rule.department)),
+    ];
+    return getQueueEmails(rules, editableDepartments, subtypeRestrictions);
   } catch (error) {
-    console.warn("Failed to load auto-assign rules for queue membership:", error);
+    console.warn("Could not work out queue addresses; using department rights only:", error);
+    return [];
   }
-  if (rules.length === 0) {
-    rules = AUTO_ASSIGNMENT_RULES;
-  }
-  return getQueueEmails(rules, editableDepartments, subtypeRestrictions);
 }
 
 /**
@@ -323,6 +366,22 @@ export function canEditTicket(
   }
 
   return false;
+}
+
+/**
+ * Check if a user can merge a ticket into another one.
+ *
+ * Merging closes the ticket and searches every open ticket for a target, so
+ * it takes more than being handed the work: staff need edit rights on the
+ * ticket, and a regular user must be its requester. A regular user who is only
+ * the assignee can work the ticket but not merge it away.
+ */
+export function canMergeTicket(
+  permissions: UserPermissions,
+  ticket: Ticket
+): boolean {
+  if (!canEditTicket(permissions, ticket)) return false;
+  return permissions.role !== "user" || isOwnTicket(permissions, ticket);
 }
 
 /**

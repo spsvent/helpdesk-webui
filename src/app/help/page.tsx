@@ -1464,8 +1464,9 @@ const helpSections: HelpSection[] = [
               <p className="font-medium">Limited access</p>
               <p className="text-gray-600 mt-1">
                 Can view own tickets and tickets from team members. Can add comments to own tickets.
-                A ticket assigned to you is yours to work: you can see it, comment on it, and change its
-                status and priority.
+                A ticket assigned to you by name is yours to work: you can see it, comment on it, add
+                attachments, and change its status and priority. (A Request that is still waiting for
+                approval appears in your list once it has been approved.)
               </p>
             </div>
           </div>
@@ -1580,11 +1581,37 @@ const helpSections: HelpSection[] = [
 
         <h4 className="font-semibold text-text-primary mt-6">Current Auto-Assignment Rules</h4>
         <p className="text-sm text-text-secondary mt-2">
-          Auto-assignment rules are configured by administrators in SharePoint. Each department
-          has a designated contact who receives new tickets automatically. Tickets filed under
-          the &quot;Other&quot; department are assigned to the General Managers, who re-route them
-          to the right team. Contact your administrator to view or modify the current assignment rules.
+          Administrators manage the rules under <strong>Settings → Auto-Assignment Rules</strong>.
+          Each department has a designated address that receives its new tickets automatically.
+          Tickets filed under the &quot;Other&quot; department are assigned to the General Managers,
+          who re-route them to the right team.
         </p>
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mt-3">
+          <p className="text-sm text-yellow-800">
+            <strong>Rules also decide who can edit.</strong> The address a department&apos;s rule
+            sends tickets to is treated as that department&apos;s queue: its support staff can edit
+            any ticket assigned to that address, whatever department the ticket was filed under.
+          </p>
+          <ul className="list-disc list-inside text-sm text-yellow-800 space-y-1 mt-2">
+            <li>
+              Changing a rule&apos;s address moves that right to the new address. Tickets still
+              assigned to the old one go back to Read only for that team unless they are filed
+              under its department.
+            </li>
+            <li>
+              Pointing a department&apos;s rule at one person&apos;s address lets that whole
+              department edit every ticket assigned to that person.
+            </li>
+            <li>
+              Rules limited to a Category or Priority, the &quot;Other&quot; triage address, and
+              rules with no department never give edit rights.
+            </li>
+            <li>
+              A sub-type group (such as POS Admins) does not get an address that another part of
+              its department is also routed to.
+            </li>
+          </ul>
+        </div>
 
         <h4 className="font-semibold text-text-primary mt-6">Auto-Assignment on Approval</h4>
         <p className="text-sm text-text-secondary mt-2">
@@ -1849,7 +1876,7 @@ const helpSections: HelpSection[] = [
           </div>
           <div className="flex items-start gap-3">
             <span className="font-mono text-sm bg-gray-100 px-2 py-0.5 rounded shrink-0">department</span>
-            <span className="text-sm">Support staff group - can edit tickets in their department, and tickets assigned to the address its Auto-Assign rules route to</span>
+            <span className="text-sm">Support staff group - can edit tickets in their department, and tickets assigned to the address the department&apos;s Auto-Assignment rule routes to</span>
           </div>
           <div className="flex items-start gap-3">
             <span className="font-mono text-sm bg-gray-100 px-2 py-0.5 rounded shrink-0">admin</span>

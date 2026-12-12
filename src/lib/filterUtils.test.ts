@@ -68,6 +68,37 @@ describe("filterTickets — assignedToMeOnly", () => {
     const result = filterTickets([a], { ...NO_FILTERS, assignedToMeOnly: true });
     expect(result.map((t) => t.id)).toEqual(["a"]);
   });
+
+  it("means assigned by name only: a ticket on the viewer's department queue is not included", () => {
+    const onMyQueue = makeTicket({ id: "a", originalAssignedTo: "itav@x.com" });
+    const mine = makeTicket({ id: "b", originalAssignedTo: " Me@x.com " });
+    const result = filterTickets([onMyQueue, mine], { ...NO_FILTERS, assignedToMeOnly: true }, viewer);
+    expect(result.map((t) => t.id)).toEqual(["b"]);
+  });
+
+  it("goes by the text column when it and the Person field disagree", () => {
+    const reassigned = makeTicket({
+      id: "a",
+      originalAssignedTo: "other@x.com",
+      assignedTo: { displayName: "Me", email: "me@x.com" },
+    });
+    const result = filterTickets([reassigned], { ...NO_FILTERS, assignedToMeOnly: true }, viewer);
+    expect(result).toEqual([]);
+  });
+});
+
+describe("filterTickets — assignee dropdown", () => {
+  it("matches the text column or the Person field, ignoring case and stray spaces", () => {
+    const text = makeTicket({ id: "a", originalAssignedTo: " Facilities@x.com " });
+    const person = makeTicket({ id: "b", assignedTo: { displayName: "Fac", email: "FACILITIES@x.com" } });
+    const other = makeTicket({ id: "c", originalAssignedTo: "itav@x.com" });
+    const unassigned = makeTicket({ id: "d" });
+    const result = filterTickets(
+      [text, person, other, unassigned],
+      { ...NO_FILTERS, assignee: "facilities@x.com" }
+    );
+    expect(result.map((t) => t.id)).toEqual(["a", "b"]);
+  });
 });
 
 describe("filterTickets — myDepartmentOnly", () => {

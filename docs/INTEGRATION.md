@@ -456,7 +456,7 @@ against list GUIDs supplied by env vars.
 | Tickets | `TICKETS_LIST_ID` | `NEXT_PUBLIC_TICKETS_LIST_ID` | The tickets |
 | TicketComments | `COMMENTS_LIST_ID` | `NEXT_PUBLIC_COMMENTS_LIST_ID` | Comment thread |
 | ActivityLog | `ACTIVITY_LOG_LIST_ID` | `NEXT_PUBLIC_ACTIVITY_LOG_LIST_ID` | Audit trail |
-| AutoAssignRules | `AUTO_ASSIGN_LIST_ID` | `NEXT_PUBLIC_AUTO_ASSIGN_LIST_ID` | Routing rules. Each department's `AssignToEmail` is also that department's **queue address** in the web UI: its support staff can edit any ticket assigned to it, whatever department the ticket is filed under (`rbacService.getQueueEmails`). |
+| AutoAssignRules | `AUTO_ASSIGN_LIST_ID` | `NEXT_PUBLIC_AUTO_ASSIGN_LIST_ID` | Routing rules. **A row also grants edit rights in the web UI:** the `AssignToEmail` of every active row that has a `Department` and no `Category` or `Priority` is that department's **queue address**, and its support staff can edit any ticket assigned to it, whatever department the ticket is filed under (`rbacService.getQueueEmails`). Not counted: `Other`, rows without a department, any address those rows point at, and for a sub-type group (POS Admins) an address the rest of its department is also routed to. The hardcoded rules in `src/lib/autoAssignConfig.ts` are used for any department the list has no unconditional row for, and for all of them when the list cannot be read. So a temporary routing row, or a row pointing at one person, widens who can edit. |
 | EscalationRules | `ESCALATION_LIST_ID` | `NEXT_PUBLIC_ESCALATION_LIST_ID` | Escalation rules |
 | RBACGroups | — | `NEXT_PUBLIC_RBAC_GROUPS_LIST_ID` | Entra group → role map |
 | NotificationOptOut | `NOTIFICATION_OPTOUT_LIST_ID` | `NEXT_PUBLIC_NOTIFICATION_OPTOUT_LIST_ID` | Suppressed addresses |

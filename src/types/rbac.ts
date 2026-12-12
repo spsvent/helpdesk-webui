@@ -100,7 +100,7 @@ export function createSupportPermissions(
   groupMemberships: string[],
   editableDepartments: string[],
   subtypeRestrictions: SubtypeRestriction[],
-  queueEmails: string[] = []
+  queueEmails: string[]
 ): UserPermissions {
   return {
     role: "support",
@@ -109,7 +109,7 @@ export function createSupportPermissions(
     groupMemberships,
     editableDepartments,
     subtypeRestrictions,
-    queueEmails,
+    queueEmails: queueEmails.map((address) => address.toLowerCase()), // matched against lowercased assignees
     canDelete: false, // Only admins can delete
     canEditAllFields: false, // Support can edit assigned tickets but not all fields
     canSeeAllTickets: true, // Support can see all tickets

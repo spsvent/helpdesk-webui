@@ -103,7 +103,34 @@ export interface Attachment {
 export function getAssigneeEmail(
   ticket: Pick<Ticket, "originalAssignedTo" | "assignedTo">
 ): string {
-  return (ticket.originalAssignedTo || ticket.assignedTo?.email || "").trim().toLowerCase();
+  return (ticket.originalAssignedTo?.trim() || ticket.assignedTo?.email || "").trim().toLowerCase();
+}
+
+// What to call a ticket's assignee on screen ("" when unassigned). Most
+// assignees are a bare queue address, so the name is read off the address:
+// "facilities@…" → "Facilities", "john.smith@…" → "John Smith". The Person
+// column's display name is used only when there is no text column to read, and
+// a legacy "Name <address>" value keeps the name it carries.
+export function getAssigneeName(
+  ticket: Pick<Ticket, "originalAssignedTo" | "assignedTo">
+): string {
+  const text = (ticket.originalAssignedTo || "").trim();
+  if (!text) {
+    return (
+      ticket.assignedTo?.displayName?.trim() ||
+      nameFromAddress(ticket.assignedTo?.email || "")
+    );
+  }
+  const carriedName = text.includes("<") ? text.split("<")[0].trim() : "";
+  return carriedName || nameFromAddress(text.replace(/^[^<]*</, ""));
+}
+
+function nameFromAddress(address: string): string {
+  return address
+    .trim()
+    .split("@")[0]
+    .replace(/[._]/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 // Transform SharePoint response to Ticket

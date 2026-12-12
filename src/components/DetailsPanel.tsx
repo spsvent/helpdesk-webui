@@ -17,6 +17,7 @@ import {
   OrgUser,
 } from "@/lib/graphClient";
 import { useRBAC } from "@/contexts/RBACContext";
+import { canMergeTicket } from "@/lib/rbacService";
 import {
   getProblemTypes,
   getProblemTypeSubs,
@@ -113,6 +114,7 @@ export default function DetailsPanel({
   const { instance, accounts } = useMsal();
   const { canRequestApproval, canApprove, permissions } = useRBAC();
   const isAdmin = permissions?.role === "admin";
+  const canMerge = canEdit && canMergeTicket(permissions, ticket);
 
   // Basic fields (support staff can edit)
   const [status, setStatus] = useState(ticket.status);
@@ -618,7 +620,7 @@ export default function DetailsPanel({
       ))}
 
       {/* Merge Ticket */}
-      {canEdit && onMergeComplete && (
+      {canMerge && onMergeComplete && (
         <>
           {/* key={ticket.id} remounts the panel when a different ticket is
               selected, resetting its internal flow (incl. the terminal "Merge
