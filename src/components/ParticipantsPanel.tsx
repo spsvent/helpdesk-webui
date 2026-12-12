@@ -45,7 +45,14 @@ export default function ParticipantsPanel({ ticket, comments, onUpdate }: Partic
       rows.push({ email: key, name: name || email, note });
     };
     add(ticket.requester.email, ticket.requester.displayName, "requester");
-    add(ticket.originalAssignedTo || ticket.assignedTo?.email, ticket.assignedTo?.displayName || "Assignee", "assignee");
+    // The assignee is usually just an address (a department queue), so name the
+    // row after it the way the Assignee field does, e.g. "Facilities (assignee)".
+    const assigneeEmail = ticket.originalAssignedTo || ticket.assignedTo?.email;
+    add(
+      assigneeEmail,
+      ticket.assignedTo?.displayName || assigneeEmail?.split("@")[0].replace(/[._]/g, " ") || "Assignee",
+      "assignee"
+    );
     add(ticket.approvedBy?.email, ticket.approvedBy?.displayName, "approver");
     comments.filter((c) => !c.isInternal).forEach((c) => add(c.createdBy.email, c.createdBy.displayName));
     return rows;
