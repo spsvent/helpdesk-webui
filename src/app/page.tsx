@@ -193,7 +193,11 @@ export default function Home() {
     // My requests). Undefined until permissions load, which simply leaves those
     // chips' filters inert — they aren't rendered yet either.
     const viewer = permissions
-      ? { email: permissions.email, editableDepartments: permissions.editableDepartments }
+      ? {
+          email: permissions.email,
+          editableDepartments: permissions.editableDepartments,
+          queueEmails: permissions.queueEmails,
+        }
       : undefined;
     const filtered = filterTickets(rbacFilteredTickets, filters, viewer);
     return sortTickets(filtered, filters.sort);

@@ -364,6 +364,12 @@ export default function AutoAssignRulesManager() {
           <p className="text-sm text-text-secondary">
             Rules are evaluated in order (lowest sort order first). First matching rule wins.
           </p>
+          <p className="text-sm text-text-secondary mt-1">
+            A department&apos;s rule also makes its address that department&apos;s queue: its support
+            staff can edit any ticket assigned to it. Rules with a Category or Priority do not, and
+            an address used by an &quot;Other&quot; or &quot;Any Department&quot; rule is never a queue, even
+            for a department whose own rule points at it.
+          </p>
         </div>
         <button
           onClick={handleAddRule}

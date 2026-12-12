@@ -1,12 +1,14 @@
 // Filter and sort utilities for ticket list
 
-import { Ticket } from "@/types/ticket";
+import { Ticket, getAssigneeEmail } from "@/types/ticket";
 import { TicketFilters, SortOption, DateRange, DEFAULT_FILTERS } from "@/types/filters";
 
 /** Identity of the logged-in user, used by the viewer-relative quick filters. */
 export interface FilterViewer {
   email: string;
   editableDepartments: string[];
+  /** Department queue addresses the viewer works (lowercased) — see UserPermissions. */
+  queueEmails: string[];
 }
 
 /**
@@ -69,8 +71,7 @@ export function filterTickets(
 
     // Assignee filter (check both assignedTo and originalAssignedTo)
     if (filters.assignee) {
-      const assigneeEmail = ticket.originalAssignedTo?.toLowerCase() || ticket.assignedTo?.email?.toLowerCase() || "";
-      if (assigneeEmail !== filters.assignee.toLowerCase()) {
+      if (getAssigneeEmail(ticket) !== filters.assignee.trim().toLowerCase()) {
         return false;
       }
     }
@@ -81,8 +82,9 @@ export function filterTickets(
     }
 
     // Unassigned quick filter (viewer-independent triage). A ticket counts as
-    // assigned if it has either a Person-field assignee or a legacy original email.
-    if (filters.unassignedOnly && (ticket.assignedTo?.email || ticket.originalAssignedTo)) {
+    // assigned when it has an assignee address: the text column, else the
+    // Person field. A blank value counts as none.
+    if (filters.unassignedOnly && getAssigneeEmail(ticket)) {
       return false;
     }
 
@@ -91,11 +93,10 @@ export function filterTickets(
     // the legacy `original*` string takes priority, falling back to the Person field.
     if (viewer) {
       const viewerEmail = viewer.email.toLowerCase();
+      const assigneeEmail = getAssigneeEmail(ticket);
 
-      if (filters.assignedToMeOnly) {
-        const assigneeEmail =
-          ticket.originalAssignedTo?.toLowerCase() || ticket.assignedTo?.email?.toLowerCase() || "";
-        if (assigneeEmail !== viewerEmail) return false;
+      if (filters.assignedToMeOnly && assigneeEmail !== viewerEmail) {
+        return false;
       }
 
       if (filters.requestedByMeOnly) {
@@ -104,7 +105,14 @@ export function filterTickets(
         if (requesterEmail !== viewerEmail) return false;
       }
 
-      if (filters.myDepartmentOnly && !viewer.editableDepartments.includes(ticket.problemType)) {
+      // My Dept = the department's whole workload: tickets filed under it, plus
+      // tickets handed to its queue from another department (same rule that
+      // makes those editable — rbacService.isAssignedTo).
+      if (
+        filters.myDepartmentOnly &&
+        !viewer.editableDepartments.includes(ticket.problemType) &&
+        !viewer.queueEmails.includes(assigneeEmail)
+      ) {
         return false;
       }
     }

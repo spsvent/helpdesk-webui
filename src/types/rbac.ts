@@ -23,6 +23,12 @@ export interface UserPermissions {
   // If set, user can only edit tickets matching these specific sub-types
   subtypeRestrictions: SubtypeRestriction[];
 
+  // Department queue addresses this user works (lowercased): wherever the
+  // auto-assign rules send the tickets of the departments above. A ticket
+  // assigned to one of these is theirs to edit even when it was filed under
+  // another department. Empty for admins (can edit all) and regular users.
+  queueEmails: string[];
+
   // Computed permission flags
   canDelete: boolean;
   canEditAllFields: boolean;
@@ -53,6 +59,7 @@ export const DEFAULT_PERMISSIONS: UserPermissions = {
   groupMemberships: [],
   editableDepartments: [],
   subtypeRestrictions: [],
+  queueEmails: [],
   canDelete: false,
   canEditAllFields: false,
   canSeeAllTickets: false,
@@ -75,6 +82,7 @@ export function createAdminPermissions(
     groupMemberships,
     editableDepartments: [], // Admins can edit all, so this is empty
     subtypeRestrictions: [],
+    queueEmails: [],
     canDelete: true,
     canEditAllFields: true,
     canSeeAllTickets: true,
@@ -91,7 +99,8 @@ export function createSupportPermissions(
   displayName: string,
   groupMemberships: string[],
   editableDepartments: string[],
-  subtypeRestrictions: SubtypeRestriction[]
+  subtypeRestrictions: SubtypeRestriction[],
+  queueEmails: string[]
 ): UserPermissions {
   return {
     role: "support",
@@ -100,6 +109,7 @@ export function createSupportPermissions(
     groupMemberships,
     editableDepartments,
     subtypeRestrictions,
+    queueEmails: queueEmails.map((address) => address.toLowerCase()), // matched against lowercased assignees
     canDelete: false, // Only admins can delete
     canEditAllFields: false, // Support can edit assigned tickets but not all fields
     canSeeAllTickets: true, // Support can see all tickets
@@ -123,9 +133,10 @@ export function createUserPermissions(
     groupMemberships,
     editableDepartments: [],
     subtypeRestrictions: [],
+    queueEmails: [],
     canDelete: false,
     canEditAllFields: false,
-    canSeeAllTickets: false, // Users can only see own + group members' tickets
+    canSeeAllTickets: false, // Users see own, assigned and group members' tickets
     canEditOtherDepartment: false,
     isPurchaser: false, // Set by getUserPermissions based on group membership
     isInventory: false,

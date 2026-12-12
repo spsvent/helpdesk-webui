@@ -17,6 +17,7 @@ import {
   OrgUser,
 } from "@/lib/graphClient";
 import { useRBAC } from "@/contexts/RBACContext";
+import { canDeleteAttachments, canMergeTicket } from "@/lib/rbacService";
 import {
   getProblemTypes,
   getProblemTypeSubs,
@@ -113,6 +114,8 @@ export default function DetailsPanel({
   const { instance, accounts } = useMsal();
   const { canRequestApproval, canApprove, permissions } = useRBAC();
   const isAdmin = permissions?.role === "admin";
+  const canMerge = canEdit && canMergeTicket(permissions, ticket);
+  const canRemoveAttachments = canEdit && canDeleteAttachments(permissions, ticket);
 
   // Basic fields (support staff can edit)
   const [status, setStatus] = useState(ticket.status);
@@ -618,7 +621,7 @@ export default function DetailsPanel({
       ))}
 
       {/* Merge Ticket */}
-      {canEdit && onMergeComplete && (
+      {canMerge && onMergeComplete && (
         <>
           {/* key={ticket.id} remounts the panel when a different ticket is
               selected, resetting its internal flow (incl. the terminal "Merge
@@ -876,11 +879,11 @@ export default function DetailsPanel({
 
         <AttachmentList
           attachments={attachments}
-          onDelete={canEdit ? onDeleteAttachment : undefined}
+          onDelete={canRemoveAttachments ? onDeleteAttachment : undefined}
           onDownload={onDownloadAttachment}
           onPreview={onPreviewImage}
           getPreviewUrl={getAttachmentPreviewUrl}
-          canDelete={canEdit}
+          canDelete={canRemoveAttachments}
           loading={attachmentsLoading}
           highlightName={highlightAttachmentName}
         />

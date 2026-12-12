@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { useMsal } from "@azure/msal-react";
-import { Ticket, Comment } from "@/types/ticket";
+import { Ticket, Comment, getAssigneeEmail, getAssigneeName } from "@/types/ticket";
 import { getGraphClient, searchUsers, updateTicketParticipants, OrgUser } from "@/lib/graphClient";
 import UserAvatar from "./UserAvatar";
 
@@ -45,7 +45,9 @@ export default function ParticipantsPanel({ ticket, comments, onUpdate }: Partic
       rows.push({ email: key, name: name || email, note });
     };
     add(ticket.requester.email, ticket.requester.displayName, "requester");
-    add(ticket.originalAssignedTo || ticket.assignedTo?.email, ticket.assignedTo?.displayName || "Assignee", "assignee");
+    // The assignee is usually just an address (a department queue), so the row
+    // is named after it, e.g. "Facilities (assignee)".
+    add(getAssigneeEmail(ticket), getAssigneeName(ticket) || "Assignee", "assignee");
     add(ticket.approvedBy?.email, ticket.approvedBy?.displayName, "approver");
     comments.filter((c) => !c.isInternal).forEach((c) => add(c.createdBy.email, c.createdBy.displayName));
     return rows;
