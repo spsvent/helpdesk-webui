@@ -22,8 +22,8 @@ export interface TicketFilters {
   sort: SortOption;
   // Viewer-relative quick filters (combinable; evaluated against the logged-in
   // user via the optional `viewer` argument to filterTickets)
-  myDepartmentOnly: boolean;       // ticket.problemType is in viewer's editable departments
-  assignedToMeOnly: boolean;       // ticket assignee email === viewer email
+  myDepartmentOnly: boolean;       // filed under viewer's department, or assigned to its queue
+  assignedToMeOnly: boolean;       // ticket assignee email === viewer email (personal, not the queue)
   requestedByMeOnly: boolean;      // ticket requester email === viewer email
   // Viewer-independent quick filter
   unassignedOnly: boolean;         // ticket has no assignee (triage)

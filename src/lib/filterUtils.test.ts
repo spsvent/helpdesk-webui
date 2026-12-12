@@ -42,7 +42,11 @@ const NO_FILTERS: TicketFilters = {
   unassignedOnly: false,
 };
 
-const viewer = { email: "me@x.com", editableDepartments: ["Tech", "Operations"] };
+const viewer = {
+  email: "me@x.com",
+  editableDepartments: ["Tech", "Operations"],
+  queueEmails: ["itav@x.com", "operations@x.com"],
+};
 
 describe("filterTickets — assignedToMeOnly", () => {
   it("keeps tickets whose Person-field assignee is the viewer (case-insensitive)", () => {
@@ -73,6 +77,18 @@ describe("filterTickets — myDepartmentOnly", () => {
     const hr = makeTicket({ id: "c", problemType: "HR" });
     const result = filterTickets([tech, ops, hr], { ...NO_FILTERS, myDepartmentOnly: true }, viewer);
     expect(result.map((t) => t.id)).toEqual(["a", "b"]);
+  });
+
+  it("also keeps tickets handed to the department's queue from another department", () => {
+    const handedOver = makeTicket({ id: "a", problemType: "HR", originalAssignedTo: "ITAV@x.com" });
+    const elsewhere = makeTicket({ id: "b", problemType: "HR", originalAssignedTo: "hr@x.com" });
+    const unassigned = makeTicket({ id: "c", problemType: "HR" });
+    const result = filterTickets(
+      [handedOver, elsewhere, unassigned],
+      { ...NO_FILTERS, myDepartmentOnly: true },
+      viewer
+    );
+    expect(result.map((t) => t.id)).toEqual(["a"]);
   });
 });
 

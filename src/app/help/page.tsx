@@ -564,7 +564,7 @@ const helpSections: HelpSection[] = [
           Its badge counts how many of these are active:
         </p>
         <ul className="list-disc list-inside space-y-2 ml-4 mt-3">
-          <li><strong>Quick filters</strong> — one-tap, combinable chips: <em>My Dept</em> (support), <em>Assigned to me</em> (support &amp; admin), <em>My requests</em> (everyone), <em>Unassigned</em> (support &amp; admin), and <em>Urgent</em>. The Urgent chip stays in sync with the Priority pill.</li>
+          <li><strong>Quick filters</strong> — one-tap, combinable chips: <em>My Dept</em> (support — tickets filed under your department, plus tickets assigned to your department&apos;s queue from another department), <em>Assigned to me</em> (support &amp; admin — tickets assigned to you by name), <em>My requests</em> (everyone), <em>Unassigned</em> (support &amp; admin), and <em>Urgent</em>. The Urgent chip stays in sync with the Priority pill.</li>
           <li><strong>Show resolved &amp; closed</strong> — by default the list shows only active work (New, In Progress, On Hold); tick this to bring Resolved and Closed tickets back in.</li>
           <li><strong>Sub-Category / Specific Type</strong> — appear once you&apos;ve chosen a Department that has them.</li>
           <li><strong>Assignee, Location, and Date Range</strong> — Today, Last 7 days, Last 30 days, or All time.</li>
@@ -1449,7 +1449,11 @@ const helpSections: HelpSection[] = [
             </span>
             <div className="text-sm">
               <p className="font-medium">Department-based access</p>
-              <p className="text-gray-600 mt-1">Can view all tickets. Can edit tickets assigned to their department.</p>
+              <p className="text-gray-600 mt-1">
+                Can view all tickets. Can edit tickets filed under their department, plus any ticket
+                assigned to them or to their department&apos;s queue (for example Facilities@), even when it
+                was filed under another department.
+              </p>
             </div>
           </div>
           <div className="flex items-start gap-3 p-3 border border-gray-200 rounded-lg">
@@ -1458,7 +1462,11 @@ const helpSections: HelpSection[] = [
             </span>
             <div className="text-sm">
               <p className="font-medium">Limited access</p>
-              <p className="text-gray-600 mt-1">Can view own tickets and tickets from team members. Can add comments to own tickets.</p>
+              <p className="text-gray-600 mt-1">
+                Can view own tickets and tickets from team members. Can add comments to own tickets.
+                A ticket assigned to you is yours to work: you can see it, comment on it, and change its
+                status and priority.
+              </p>
             </div>
           </div>
         </div>
@@ -1481,6 +1489,14 @@ const helpSections: HelpSection[] = [
           on a ticket, it means you can view the ticket but don&apos;t have permission to edit its status or priority.
           You may still be able to add comments depending on your role.
         </p>
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-3">
+          <p className="text-sm text-blue-800">
+            <strong>Tip:</strong> Editing follows the assignee. If your team is handling a ticket that
+            was filed under another department and it shows Read only, ask an admin to assign it to
+            you or to your department&apos;s queue. You can then update and resolve it; the Department
+            can stay as it was filed.
+          </p>
+        </div>
 
         <h4 className="font-semibold text-text-primary mt-6">Your Ticket Badge</h4>
         <p>
@@ -1509,7 +1525,10 @@ const helpSections: HelpSection[] = [
         <h4 className="font-semibold text-text-primary mt-6">Editable Fields</h4>
         <ul className="list-disc list-inside space-y-2 ml-4">
           <li>
-            <strong>Assignee:</strong> Who is responsible for the ticket (searchable dropdown)
+            <strong>Assignee:</strong> Who is responsible for the ticket (searchable dropdown).
+            Assigning also grants edit rights: to the person you pick, or to a department&apos;s support
+            staff when you pick that department&apos;s queue address (for example Facilities@). You
+            don&apos;t need to change the Department for another team to resolve the ticket.
           </li>
           <li>
             <strong>Category:</strong> Request or Problem
@@ -1830,7 +1849,7 @@ const helpSections: HelpSection[] = [
           </div>
           <div className="flex items-start gap-3">
             <span className="font-mono text-sm bg-gray-100 px-2 py-0.5 rounded shrink-0">department</span>
-            <span className="text-sm">Support staff group - can edit tickets in their department</span>
+            <span className="text-sm">Support staff group - can edit tickets in their department, and tickets assigned to the address its Auto-Assign rules route to</span>
           </div>
           <div className="flex items-start gap-3">
             <span className="font-mono text-sm bg-gray-100 px-2 py-0.5 rounded shrink-0">admin</span>

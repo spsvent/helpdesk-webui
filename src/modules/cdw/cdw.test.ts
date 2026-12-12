@@ -27,6 +27,7 @@ function perms(p: Partial<UserPermissions>): UserPermissions {
     groupMemberships: [],
     editableDepartments: [],
     subtypeRestrictions: [],
+    queueEmails: [],
     canDelete: false,
     canEditAllFields: false,
     canSeeAllTickets: false,

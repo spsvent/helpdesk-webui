@@ -1,8 +1,9 @@
 // RBAC Service - Permission logic and group membership queries
 import { Client } from "@microsoft/microsoft-graph-client";
-import { Ticket } from "@/types/ticket";
+import { Ticket, getAssigneeEmail } from "@/types/ticket";
 import {
   UserPermissions,
+  SubtypeRestriction,
   createAdminPermissions,
   createSupportPermissions,
   createUserPermissions,
@@ -18,6 +19,8 @@ import {
   hasElevatedPermissions,
   RBACConfig,
 } from "./rbacConfigService";
+import { fetchAutoAssignConfig } from "./autoAssignConfigService";
+import { AUTO_ASSIGNMENT_RULES } from "./autoAssignConfig";
 
 interface GraphMemberOfResponse {
   value: Array<{
@@ -117,13 +120,15 @@ export async function getUserPermissions(
   if (groupIds.some((id) => config.departmentGroupIds.has(id))) {
     const departments = getDepartmentsForGroupsFromConfig(groupIds, config);
     const subtypeRestrictions = getSubtypeRestrictionsFromConfig(groupIds, config);
+    const queueEmails = await loadQueueEmails(client, departments, subtypeRestrictions);
 
     const perms = createSupportPermissions(
       email,
       displayName,
       groupIds,
       departments,
-      subtypeRestrictions
+      subtypeRestrictions,
+      queueEmails
     );
     perms.isPurchaser = isPurchaser;
     perms.isInventory = isInventory;
@@ -173,6 +178,108 @@ function getSubtypeRestrictionsFromConfig(
 }
 
 /**
+ * Whether the user's department groups cover a department / sub-type.
+ *
+ * A department group covers its whole department. A sub-type group (e.g. POS
+ * Admins) covers only that sub-type, and narrows its department to it.
+ */
+function coversDepartment(
+  editableDepartments: string[],
+  subtypeRestrictions: SubtypeRestriction[],
+  problemType: string,
+  problemTypeSub?: string
+): boolean {
+  const restrictionsForDept = subtypeRestrictions.filter(
+    (r) => r.problemType === problemType
+  );
+  if (restrictionsForDept.length > 0) {
+    return restrictionsForDept.some((r) => r.problemTypeSub === problemTypeSub);
+  }
+  return editableDepartments.includes(problemType);
+}
+
+/** The part of an auto-assign rule that says whose queue an address is. */
+export interface QueueRule {
+  department?: string;
+  subCategory?: string;
+  assignTo: string;
+}
+
+/**
+ * The department queue addresses a support user works (lowercased): wherever
+ * the auto-assign rules send tickets of a department / sub-type their groups
+ * cover. Department is the link because a queue address is often a shared
+ * mailbox (facilities@, operations@), which has no group membership to check.
+ *
+ * Rules with no department (catch-alls) never count. Neither does the "Other"
+ * triage queue: every support user may edit Other tickets, but no department
+ * group covers "Other", so its queue is not theirs.
+ */
+export function getQueueEmails(
+  rules: QueueRule[],
+  editableDepartments: string[],
+  subtypeRestrictions: SubtypeRestriction[]
+): string[] {
+  const emails = new Set<string>();
+  for (const rule of rules) {
+    const email = (rule.assignTo || "").trim().toLowerCase();
+    if (!rule.department || !email) continue;
+    if (
+      coversDepartment(
+        editableDepartments,
+        subtypeRestrictions,
+        rule.department,
+        rule.subCategory
+      )
+    ) {
+      emails.add(email);
+    }
+  }
+  return Array.from(emails);
+}
+
+/**
+ * Load the queue addresses for a support user from the SharePoint
+ * AutoAssignRules list, or from the hardcoded fallback rules when the list is
+ * unavailable (the same order assignees are resolved in everywhere else).
+ * Never throws: without rules the user just keeps department-only edit rights.
+ */
+async function loadQueueEmails(
+  client: Client,
+  editableDepartments: string[],
+  subtypeRestrictions: SubtypeRestriction[]
+): Promise<string[]> {
+  let rules: QueueRule[] = [];
+  try {
+    const autoAssign = await fetchAutoAssignConfig(client);
+    rules = autoAssign.rules.map((rule) => ({
+      department: rule.department,
+      subCategory: rule.subCategory,
+      assignTo: rule.assignToEmail,
+    }));
+  } catch (error) {
+    console.warn("Failed to load auto-assign rules for queue membership:", error);
+  }
+  if (rules.length === 0) {
+    rules = AUTO_ASSIGNMENT_RULES;
+  }
+  return getQueueEmails(rules, editableDepartments, subtypeRestrictions);
+}
+
+/**
+ * Check if a ticket is assigned to the user: to them directly, or to a
+ * department queue they work.
+ */
+export function isAssignedTo(permissions: UserPermissions, ticket: Ticket): boolean {
+  const assignee = getAssigneeEmail(ticket);
+  if (!assignee) return false;
+  return (
+    assignee === permissions.email.toLowerCase() ||
+    permissions.queueEmails.includes(assignee)
+  );
+}
+
+/**
  * Check if a user can edit a specific ticket
  */
 export function canEditTicket(
@@ -184,57 +291,33 @@ export function canEditTicket(
     return true;
   }
 
-  // Regular users can only edit their own tickets
+  // Whoever a ticket is assigned to can work it, whatever their role and
+  // whatever department it was filed under. Without this, a ticket handed to
+  // another team stayed read-only for the very people asked to resolve it.
+  if (isAssignedTo(permissions, ticket)) {
+    return true;
+  }
+
+  // Regular users can otherwise only edit their own tickets
   if (permissions.role === "user") {
     return isOwnTicket(permissions, ticket);
   }
 
   // Support staff - check department or subtype match
   if (permissions.role === "support") {
-    // Check subtype restrictions first (more specific)
-    if (permissions.subtypeRestrictions.length > 0) {
-      for (const restriction of permissions.subtypeRestrictions) {
-        if (
-          ticket.problemType === restriction.problemType &&
-          ticket.problemTypeSub === restriction.problemTypeSub
-        ) {
-          return true;
-        }
-      }
-    }
-
-    // Check department match
-    if (permissions.editableDepartments.includes(ticket.problemType)) {
-      // If user also has subtype restrictions for this department,
-      // they might be limited to only those subtypes
-      const subtypeRestrictionsForDept = permissions.subtypeRestrictions.filter(
-        (r) => r.problemType === ticket.problemType
-      );
-
-      // If they have subtype restrictions for this department, check if ticket matches
-      if (subtypeRestrictionsForDept.length > 0) {
-        return subtypeRestrictionsForDept.some(
-          (r) => ticket.problemTypeSub === r.problemTypeSub
-        );
-      }
-
-      // No subtype restrictions - can edit all tickets in department
+    if (
+      coversDepartment(
+        permissions.editableDepartments,
+        permissions.subtypeRestrictions,
+        ticket.problemType,
+        ticket.problemTypeSub
+      )
+    ) {
       return true;
     }
 
     // Check if "Other" department - any support staff can edit
     if (ticket.problemType === "Other" && permissions.canEditOtherDepartment) {
-      return true;
-    }
-
-    // Check if user has ONLY subtype restrictions (no full department access)
-    // and the ticket matches one of their subtypes
-    const matchingSubtype = permissions.subtypeRestrictions.find(
-      (r) =>
-        r.problemType === ticket.problemType &&
-        r.problemTypeSub === ticket.problemTypeSub
-    );
-    if (matchingSubtype) {
       return true;
     }
   }
@@ -285,6 +368,11 @@ export function canViewTicket(
 
   // Regular users can see their own tickets
   if (isOwnTicket(permissions, ticket)) {
+    return true;
+  }
+
+  // ...and tickets assigned to them
+  if (isAssignedTo(permissions, ticket)) {
     return true;
   }
 
@@ -339,6 +427,11 @@ export function canAddComment(
 
   // Regular users can comment on their own tickets
   if (isOwnTicket(permissions, ticket)) {
+    return true;
+  }
+
+  // The assignee can always comment on the ticket they were given
+  if (isAssignedTo(permissions, ticket)) {
     return true;
   }
 

@@ -97,6 +97,15 @@ export interface Attachment {
 // getPersonEmail helpers now live in @/shared/spTypes (imported + re-exported at
 // the top of this file). Kept out of ticket.ts so any form module can reuse them.
 
+// The address a ticket is assigned to, lowercased ("" when unassigned). The app
+// writes every (re)assignment to the OriginalAssignedTo text column; the Person
+// column is only a fallback for items that predate that.
+export function getAssigneeEmail(
+  ticket: Pick<Ticket, "originalAssignedTo" | "assignedTo">
+): string {
+  return (ticket.originalAssignedTo || ticket.assignedTo?.email || "").trim().toLowerCase();
+}
+
 // Transform SharePoint response to Ticket
 export function mapToTicket(item: SharePointListItem): Ticket {
   const fields = item.fields as Record<string, unknown>;

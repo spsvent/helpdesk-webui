@@ -431,7 +431,11 @@ export default function TicketFiltersComponent({
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {showMyDept && (
-                    <button onClick={() => toggleQuickFilter("myDepartmentOnly")} className={chipClass(filters.myDepartmentOnly)}>
+                    <button
+                      onClick={() => toggleQuickFilter("myDepartmentOnly")}
+                      className={chipClass(filters.myDepartmentOnly)}
+                      title="Tickets filed under your department or assigned to its queue"
+                    >
                       My Dept
                     </button>
                   )}
