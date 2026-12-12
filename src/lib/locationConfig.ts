@@ -20,6 +20,7 @@ export const LOCATION_OPTIONS = [
   "Frozen Falls",
   "Gingerbread House Bakery",
   "Grounds Office",
+  "IT Office",
   "Kringle's Coffee & Gifts",
   "Magic Tree Bouldering Room",
   "Merry Moments Photo Shoppe",
