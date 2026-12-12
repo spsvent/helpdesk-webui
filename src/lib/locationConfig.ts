@@ -9,6 +9,7 @@ export const LOCATION_OPTIONS = [
   "Arrow's Adventure",
   "B-Rail",
   "Bike Park",
+  "Bike Shop",
   "Billy's BBQ House",
   "Billy's Restrooms",
   "Birthday Room - Enchanted Forest",
