@@ -23,6 +23,7 @@ export const LOCATION_OPTIONS = [
   "Grounds Office",
   "IT Office",
   "Kringle's Coffee & Gifts",
+  "Last Stop Shop",
   "Magic Tree Bouldering Room",
   "Merry Moments Photo Shoppe",
   "Park Wide",
