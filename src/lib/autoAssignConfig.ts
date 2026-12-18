@@ -55,12 +55,12 @@ export const AUTO_ASSIGNMENT_RULES: AssignmentRule[] = [
     subCategory: "Dangerous Condition",
     priority: "Urgent",
     assignTo: "operations@skyparksantasvillage.com",
-    groupId: "12c1b657-305b-4fb3-8534-bcf1fe5cd326",
+    groupId: "ffa12cfc-9e2d-4c0b-87c8-c491daf0d334", // Help Desk - Operations Support (Help Desk-only group; replaced the emptied 12c1b657 on 2026-12-18)
   },
   {
     department: "Operations",
     assignTo: "operations@skyparksantasvillage.com",
-    groupId: "12c1b657-305b-4fb3-8534-bcf1fe5cd326",
+    groupId: "ffa12cfc-9e2d-4c0b-87c8-c491daf0d334", // Help Desk - Operations Support (Help Desk-only group; replaced the emptied 12c1b657 on 2026-12-18)
   },
 
   // Facilities assignments (Grounds Keeping + Janitorial merged 2026-07)
