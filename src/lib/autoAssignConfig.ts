@@ -50,17 +50,16 @@ export const AUTO_ASSIGNMENT_RULES: AssignmentRule[] = [
   },
 
   // Operations assignments
+  // No groupId: the queue is the operations@ mailbox (the New Ticket preview reads groupId and would list members as notified).
   {
     department: "Operations",
     subCategory: "Dangerous Condition",
     priority: "Urgent",
     assignTo: "operations@skyparksantasvillage.com",
-    groupId: "12c1b657-305b-4fb3-8534-bcf1fe5cd326",
   },
   {
     department: "Operations",
     assignTo: "operations@skyparksantasvillage.com",
-    groupId: "12c1b657-305b-4fb3-8534-bcf1fe5cd326",
   },
 
   // Facilities assignments (Grounds Keeping + Janitorial merged 2026-07)

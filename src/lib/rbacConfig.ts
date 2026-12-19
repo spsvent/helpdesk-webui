@@ -18,7 +18,7 @@ export const ADMIN_GROUP_ID = "db86fdc8-dbf7-4ec9-af9f-461bb63735ed"; // General
 // Support staff in these groups can edit tickets with matching ProblemType
 export const DEPARTMENT_GROUP_MAP: Record<string, string> = {
   Tech: "7e1b9f86-5fc0-4f83-a6d2-e52167d0e4cf", // IT/AV
-  Operations: "12c1b657-305b-4fb3-8534-bcf1fe5cd326",
+  Operations: "ffa12cfc-9e2d-4c0b-87c8-c491daf0d334", // Help Desk - Operations Support (Help Desk-only group; replaced the emptied 12c1b657 on 2026-12-18)
   Marketing: "7114b9f5-734e-4c0d-a46d-0c96679d51c0",
   Facilities: "b9dbaa5a-5bda-4ca0-bcb6-bd2f3783739f", // Grounds Keeping + Janitorial merged into Facilities (renamed group)
   HR: "bcd1cb4f-d182-4f0e-8ace-fdee41e005f8", // HR Manager

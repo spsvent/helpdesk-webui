@@ -54,7 +54,7 @@ $visibilityGroups = @(
     @{ Title = "IT/AV"; GroupId = "7e1b9f86-5fc0-4f83-a6d2-e52167d0e4cf"; GroupType = "department"; Department = "Tech" },
     @{ Title = "Janitorial"; GroupId = "0334654b-6c6a-4a29-9f00-7dcd09c34b3d"; GroupType = "department"; Department = "Janitorial" },
     @{ Title = "Group 15"; GroupId = "b192046d-724d-4902-925a-e2b82dadea57"; GroupType = "visibility" },
-    @{ Title = "Operations"; GroupId = "12c1b657-305b-4fb3-8534-bcf1fe5cd326"; GroupType = "department"; Department = "Operations" },
+    @{ Title = "Operations"; GroupId = "ffa12cfc-9e2d-4c0b-87c8-c491daf0d334"; GroupType = "department"; Department = "Operations" }, # Help Desk - Operations Support (Help Desk-only group; replaced the emptied 12c1b657 on 2026-12-18)
     @{ Title = "Group 17"; GroupId = "1bfd60d4-e559-4246-a14f-aba95d4705e6"; GroupType = "visibility" },
     @{ Title = "Group 18"; GroupId = "7b726e83-b503-4306-848c-11d7c82e59fb"; GroupType = "visibility" },
     @{ Title = "Group 19"; GroupId = "bfb9c840-8c79-4df9-8334-8e4da41f9ede"; GroupType = "visibility" },
